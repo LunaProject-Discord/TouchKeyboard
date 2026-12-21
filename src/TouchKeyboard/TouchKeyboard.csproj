@@ -9,10 +9,10 @@
 
     <!--
       バージョン。上げるのはここだけ。
-      実行ファイルのバージョン（1.0.2.0）になり、設定画面の「バージョン情報」に出る。
+      実行ファイルのバージョン（1.1.1 なら 1.1.1.0）になり、設定画面の「バージョン情報」に出る。
       MSI（installer/TouchKeyboard.wxs）も実行ファイルからこの値を読む。
     -->
-    <Version>1.1.0</Version>
+    <Version>1.1.1</Version>
     <Company>Luna Project</Company>
     <Product>TouchKeyboard</Product>
     <Nullable>enable</Nullable>
