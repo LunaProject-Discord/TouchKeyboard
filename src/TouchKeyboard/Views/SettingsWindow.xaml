@@ -107,11 +107,30 @@
             </NavigationView.FooterMenuItems>
 
             <!--
+                ページの見出しは送り枠の外に置き、上に固定する。Windows の設定や
+                ModernFlyouts の設定画面と同じく、下へ送っても見出しは残り、中身だけが動く。
+                送り枠の中に置いていたときは、送ると見出しも流れて今どのページかが分からなくなった。
+                幅と位置は中身と同じ値をコード側で入れ、左端を揃える（ApplyContentWidth）。
+            -->
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <TextBlock x:Name="PageTitle"
+                           Grid.Row="0"
+                           HorizontalAlignment="Center"
+                           Style="{StaticResource TitleTextBlockStyle}"
+                           Margin="0,24,0,8" />
+
+            <!--
                 横方向の送りは切る。切らないと、中身を測るときの幅が無限として渡り、
                 列は伸びずに札ごとの必要な幅で決まる。札の幅が中身によってばらつく。
                 切れば窓の幅で測られ、どの札も列いっぱいに揃う。
             -->
             <ScrollViewer x:Name="ContentScroll"
+                          Grid.Row="1"
                           HorizontalScrollMode="Disabled"
                           HorizontalScrollBarVisibility="Disabled"
                           VerticalScrollBarVisibility="Auto">
@@ -126,11 +145,11 @@
                     送り枠の見えている幅から毎回計算して入れる。どのページでも同じ幅で、
                     位置も必ず中央になる。
                 -->
-                <StackPanel x:Name="PageContent" HorizontalAlignment="Center" Margin="0,20,0,32">
-
-                    <TextBlock x:Name="PageTitle"
-                               Style="{StaticResource TitleTextBlockStyle}"
-                               Margin="0,0,0,20" />
+                <!--
+                    余白は ModernFlyouts・ClamshellWatcher の設定画面とそろえる。
+                    上の 8 は各ページの最初のカードの上の余白で、見出しの下の 8 と合わせて 16 になる。
+                -->
+                <StackPanel x:Name="PageContent" HorizontalAlignment="Center" Margin="0,8,0,24">
 
                     <!-- 表示 -->
                     <StackPanel x:Name="DisplaySection" Spacing="4">
@@ -340,6 +359,7 @@
                                TextWrapping="Wrap" />
                 </StackPanel>
             </ScrollViewer>
+            </Grid>
         </NavigationView>
     </Grid>
 </Window>

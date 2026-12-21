@@ -81,8 +81,10 @@ public sealed partial class SettingsWindow : Window
     /// </summary>
     private const double ContentMaxWidth = 1000;
 
-    /// <summary>中身の左右に空ける余白。</summary>
-    private const double ContentPadding = 28;
+    /// <summary>
+    /// 中身の左右に空ける余白。ModernFlyouts・ClamshellWatcher の設定画面と同じ 40 にそろえる。
+    /// </summary>
+    private const double ContentPadding = 40;
 
     /// <summary>
     /// 中身の幅を、送り枠の見えている幅から決める。
@@ -99,6 +101,10 @@ public sealed partial class SettingsWindow : Window
         var width = Math.Min(ContentMaxWidth, viewportWidth - (ContentPadding * 2));
 
         PageContent.Width = Math.Max(320, width);
+
+        // 送り枠の外に固定した見出しも同じ幅にし、中身と左端を揃える。
+        // どちらも同じ幅の列の中央に置かれるので、幅が同じなら左端も一致する。
+        PageTitle.Width = PageContent.Width;
     }
 
     /// <summary>
