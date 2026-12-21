@@ -161,7 +161,21 @@ public partial class App : Application
     private const long PalmRejectMs = 1000;
 
 
-    public App() => InitializeComponent();
+    public App()
+    {
+        InitializeComponent();
+
+        // 処理されなかった例外を書き出す（CrashLog 参照）。書くだけで、落ちる動作は変えない。
+        // 握りつぶして動かし続けると、壊れた状態のまま AppBar やフックを抱えて居座りかねない。
+        UnhandledException += (_, e) =>
+            CrashLog.Write("Application.UnhandledException", e.Exception, e.Message);
+
+        AppDomain.CurrentDomain.UnhandledException += (_, e) =>
+            CrashLog.Write("AppDomain.UnhandledException", e.ExceptionObject as Exception);
+
+        System.Threading.Tasks.TaskScheduler.UnobservedTaskException += (_, e) =>
+            CrashLog.Write("TaskScheduler.UnobservedTaskException", e.Exception);
+    }
 
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
