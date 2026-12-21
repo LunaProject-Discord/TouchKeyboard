@@ -26,6 +26,29 @@ public partial class App : Application
     /// </summary>
     private const int WM_ENDSESSION = 0x0016;
 
+    /// <summary>
+    /// サインアウト・シャットダウンの問い合わせ。WM_ENDSESSION より先に、すべてのアプリへ届く。
+    /// ここで数秒応答しないと、OS は閉じていないアプリとして一覧に出す。
+    /// </summary>
+    private const int WM_QUERYENDSESSION = 0x0011;
+
+    /// <summary>
+    /// UI スレッドの詰まりを見張るタイマー。動作の記録が有効なときだけ書き出す。
+    ///
+    /// 再起動のときに、閉じていないアプリとして一覧に出ることがあった（利用者の報告：
+    /// 「PC を再起動するときなどに起動中と出る場合があります」）。終了の問い合わせに
+    /// 応答できないほど UI スレッドが詰まっていたのかを確かめるために置く。
+    /// フォーカスの判定や IME の状態の確認は、相手のアプリへ UI Automation で
+    /// 問い合わせるため、閉じかけのアプリの応答を待って止まることがありうる。
+    /// </summary>
+    private Timer? _uiWatchdog;
+
+    /// <summary>見張りが UI スレッドへ投げた確認の時刻。0 なら投げていない。</summary>
+    private long _uiPingAt;
+
+    /// <summary>UI スレッドの遅れとして記録する下限。</summary>
+    private const long UiStallLogMs = 1000;
+
     private AppSettings _settings = null!;
 
     // 二重起動で即終了する経路があるため、生成されないまま Teardown に入りうる。
@@ -318,6 +341,8 @@ public partial class App : Application
         };
         _physicalKeyboardPollTimer.Start();
 
+        StartUiWatchdog();
+
         // 表示直後の揺れと利用者の操作を見分けるため、ポインタの最終操作時刻を渡す。
         _focus.LastPointerInputAt = LastForeignPointerAt;
         _focus.IsKeyboardShown = () => _window?.IsShown ?? false;
@@ -592,12 +617,21 @@ public partial class App : Application
             // 残っていると「このアプリがシャットダウンを妨げています」に出てしまう。
             // 先に本当に隠し、後片付け（監視の解除など時間のかかるものを含む）が
             // 返ってこなくても Terminate の見張りが落とす。
+            case WM_QUERYENDSESSION:
+                // 応答は既定の処理に任せる（終了してよいと答える）。届いた時刻だけ控える。
+                TraceLog.Write($"セッション終了の問い合わせ  種類=0x{lParam:X}");
+                break;
+
             case WM_ENDSESSION:
                 if (wParam != 0)
                 {
                     TraceLog.Write("セッション終了。後片付けをして終了する");
                     _window.HideForShutdown();
                     Terminate();
+                }
+                else
+                {
+                    TraceLog.Write("セッション終了は取りやめになった");
                 }
 
                 break;
@@ -656,10 +690,40 @@ public partial class App : Application
         _tray?.RefreshIcon();
     }
 
+    /// <summary>
+    /// UI スレッドの詰まりを見張り始める（_uiWatchdog 参照）。
+    ///
+    /// 1 秒ごとに別のスレッドから UI スレッドへ確認を投げ、実行されるまでの遅れを測る。
+    /// 前の確認がまだ実行されていなければ投げ直さない。詰まっている間は、
+    /// 詰まりが解けた時点で、どれだけ待たされたかが 1 行だけ残る。
+    /// </summary>
+    private void StartUiWatchdog()
+    {
+        var queue = _window?.DispatcherQueue;
+        if (queue is null) return;
+
+        _uiWatchdog = new Timer(_ =>
+        {
+            if (!TraceLog.Enabled) return;
+
+            // 前の確認がまだ届いていない。詰まっている最中なので投げ直さない。
+            if (Interlocked.CompareExchange(ref _uiPingAt, Environment.TickCount64, 0) != 0) return;
+
+            queue.TryEnqueue(() =>
+            {
+                var waited = Environment.TickCount64 - Interlocked.Exchange(ref _uiPingAt, 0);
+                if (waited >= UiStallLogMs) TraceLog.Write($"UI スレッドの遅れ  {waited}ms");
+            });
+        }, null, 1000, 1000);
+    }
+
     private void Teardown()
     {
         if (_tornDown) return;
         _tornDown = true;
+
+        _uiWatchdog?.Dispose();
+        _uiWatchdog = null;
 
         _physicalKeyboardPollTimer?.Stop();
         _physicalKeyboardPollTimer = null;
